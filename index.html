@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ダイナソーゲーム風</title>
+<style>
+  body {
+    margin: 0;
+    background: #f7f7f7;
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation; /* ダブルタップ拡大防止 */
+  }
+  canvas {
+    background: #f7f7f7;
+    border: 2px solid #333;
+    width: 100%;
+    max-width: 600px;
+    height: auto;
+  }
+  #retryMsg {
+    display: none;
+    margin-top: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #333;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="600" height="150"></canvas>
+<div id="retryMsg">タップでリトライ</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const retryMsg = document.getElementById('retryMsg');
+
+const dinoImg = new Image();
+dinoImg.src = 'https://i.imgur.com/7yUvePI.png'; // 恐竜画像
+
+let dino, obstacles, frame, score, gameOver, groundX;
+
+function initGame() {
+  dino = { x: 50, y: 110, width: 40, height: 40, vy: 0, gravity: 1, jumpPower: 15, onGround: true };
+  obstacles = [];
+  frame = 0;
+  score = 0;
+  gameOver = false;
+  groundX = 0;
+  retryMsg.style.display = 'none';
+  update();
+}
+
+function spawnObstacle() {
+  obstacles.push({ x: canvas.width, y: 110, width: 20, height: 40 });
+}
+
+function update() {
+  if (gameOver) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 地面スクロール
+  groundX -= 5;
+  if (groundX <= -canvas.width) groundX = 0;
+  ctx.fillStyle = '#888';
+  ctx.fillRect(groundX, 140, canvas.width, 10);
+  ctx.fillRect(groundX + canvas.width, 140, canvas.width, 10);
+
+  // Dinoの動き
+  dino.y += dino.vy;
+  dino.vy += dino.gravity;
+  if (dino.y > 110) { dino.y = 110; dino.vy = 0; dino.onGround = true; }
+  ctx.drawImage(dinoImg, dino.x, dino.y, dino.width, dino.height);
+
+  // 障害物の動き
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    obstacles[i].x -= 5;
+    ctx.fillStyle = 'red';
+    ctx.fillRect(obstacles[i].x, obstacles[i].y, obstacles[i].width, obstacles[i].height);
+
+    // 衝突判定
+    if (dino.x < obstacles[i].x + obstacles[i].width &&
+        dino.x + dino.width > obstacles[i].x &&
+        dino.y < obstacles[i].y + obstacles[i].height &&
+        dino.y + dino.height > obstacles[i].y) {
+      gameOver = true;
+      retryMsg.style.display = 'block';
+      return;
+    }
+
+    if (obstacles[i].x + obstacles[i].width < 0) {
+      obstacles.splice(i, 1);
+      score++;
+    }
+  }
+
+  // 障害物生成
+  if (frame % 100 === 0) spawnObstacle();
+
+  // スコア表示
+  ctx.fillStyle = 'black';
+  ctx.font = '20px sans-serif';
+  ctx.fillText('Score: ' + score, 500, 30);
+
+  frame++;
+  requestAnimationFrame(update);
+}
+
+function jump() {
+  if (gameOver) {
+    initGame(); // ゲームオーバー後にタップでリトライ
+  } else if (dino.onGround) {
+    dino.vy = -dino.jumpPower;
+    dino.onGround = false;
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') jump();
+});
+
+// スマホ：画面どこでもタップでジャンプ/リトライ
+document.addEventListener('touchstart', jump);
+document.addEventListener('mousedown', jump);
+
+// 画像読み込み後ゲーム開始
+dinoImg.onload = () => initGame();
+</script>
+
+</body>
+</html>
